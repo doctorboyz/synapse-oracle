@@ -146,6 +146,32 @@ async def api_line_webhook(request: Request):
     return stats
 
 
+@router.post("/mtp-line-webhook")
+async def api_mtp_line_webhook(request: Request):
+    """MTP RAG bot — ตอบคำถามจากความรู้ MTP เท่านั้น (ไม่ ingest, เฉพาะ allowed userId)."""
+    from src.api.line_handler import verify_line_signature
+    from src.api.mtp_line import process_mtp_line_events
+
+    channel_secret = _settings.line_channel_secret if _settings else ""
+
+    body = await request.body()
+    signature = request.headers.get("x-line-signature", "")
+
+    if not channel_secret:
+        raise HTTPException(status_code=500, detail="LINE_CHANNEL_SECRET not configured")
+
+    if not verify_line_signature(body, signature, channel_secret):
+        raise HTTPException(status_code=401, detail="Invalid LINE signature")
+
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    events = payload.get("events", [])
+    return await process_mtp_line_events(events, pg, settings=_settings)
+
+
 # --- Supersede ---
 
 @router.post("/supersede")
