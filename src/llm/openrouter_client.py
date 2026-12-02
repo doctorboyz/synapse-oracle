@@ -1,4 +1,4 @@
-"""OpenRouter client — cheap, reliable LLM with Ollama fallback."""
+"""LLM client — ollama-only (doctor order 2/12/69). OpenRouter code kept but inert without API key."""
 
 import base64
 import logging
@@ -10,9 +10,18 @@ from src.config import Settings
 
 log = logging.getLogger("synapse.openrouter")
 
+# Ollama fallback models (คุณหมอสั่ง 2/12/69: ollama-only — ทุก path ตกมาที่ ollama)
+# glm-5.3:cloud = model หลักงาน text · qwen2.5vl:7b-32k = vision local เดียวที่มีจริง
+OLLAMA_CHAT_MODEL = "glm-5.3:cloud"
+OLLAMA_VISION_MODEL = "qwen2.5vl:7b-32k"
+
 
 class OpenRouterError(Exception):
-    """Base error for OpenRouter client."""
+    """Base error for OpenRouter client (kept for API compatibility).
+
+    Note: since ollama-only mode (doctor order 2/12/69), chat() falls back to
+    Ollama instead of raising this — errors from Ollama propagate as httpx errors.
+    """
 
 
 class OpenRouterClient:
@@ -38,7 +47,13 @@ class OpenRouterClient:
     ) -> str:
         """Send chat completion request. Returns assistant content or raises."""
         if not self.enabled:
-            raise OpenRouterError("OpenRouter API key not configured")
+            log.info("OpenRouter disabled — falling back to Ollama (%s)", OLLAMA_CHAT_MODEL)
+            return await _ollama_chat(
+                messages,
+                self.settings,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
 
         model = model or self.settings.openrouter_model
         payload = {
@@ -143,27 +158,42 @@ class OpenRouterClient:
 
 # --- Ollama fallback helpers ---
 
-async def _ollama_summarize(text: str, settings: Settings) -> str:
-    """Fallback summarization via Ollama."""
+async def _ollama_chat(
+    messages: list[dict[str, Any]],
+    settings: Settings,
+    model: str = OLLAMA_CHAT_MODEL,
+    temperature: float = 0.3,
+    max_tokens: int | None = None,
+) -> str:
+    """Chat via local Ollama (ollama-only mode per doctor order 2/12/69)."""
     import httpx
 
     payload = {
-        "model": "qwen2.5:7b",
-        "messages": [
-            {"role": "system", "content": "You are a helpful summarizer."},
-            {"role": "user", "content": f"Summarize this:\n\n{text[:4000]}"},
-        ],
+        "model": model,
+        "messages": messages,
         "stream": False,
-        "options": {"temperature": 0.3},
+        "options": {"temperature": temperature},
     }
+    if max_tokens is not None:
+        payload["options"]["num_predict"] = max_tokens
+    async with httpx.AsyncClient(timeout=60) as client:
+        resp = await client.post(f"{settings.ollama_url}/api/chat", json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+        return data.get("message", {}).get("content", "").strip()
+
+
+async def _ollama_summarize(text: str, settings: Settings) -> str:
+    """Fallback summarization via Ollama."""
+    messages = [
+        {"role": "system", "content": "You are a helpful summarizer."},
+        {"role": "user", "content": f"Summarize this:\n\n{text[:4000]}"},
+    ]
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.post(
-                f"{settings.ollama_url}/api/chat", json=payload
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            return data.get("message", {}).get("content", "").strip() or text[:200]
+        return (
+            await _ollama_chat(messages, settings)
+            or text[:200]
+        )
     except Exception as e:
         log.warning("Ollama fallback summarize failed: %s", e)
         return text[:200]
@@ -175,7 +205,7 @@ async def _ollama_ocr(image_bytes: bytes, settings: Settings) -> str | None:
 
     b64 = base64.b64encode(image_bytes).decode("utf-8")
     payload = {
-        "model": "qwen2.5:7b",
+        "model": OLLAMA_VISION_MODEL,
         "messages": [
             {
                 "role": "user",

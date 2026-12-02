@@ -1,7 +1,7 @@
 """Tests for OpenRouter client with fallback to Ollama."""
 
 import pytest
-from src.llm.openrouter_client import OpenRouterClient, OpenRouterError
+from src.llm.openrouter_client import OpenRouterClient
 from src.config import Settings
 
 
@@ -19,24 +19,35 @@ class TestOpenRouterClient:
         assert client.enabled is False
 
     @pytest.mark.asyncio
-    async def test_chat_raises_when_disabled(self):
+    async def test_chat_falls_back_to_ollama_when_disabled(self, monkeypatch):
         settings = Settings()
         settings.openrouter_api_key = ""
         client = OpenRouterClient(settings)
-        with pytest.raises(OpenRouterError, match="API key not configured"):
-            await client.chat([{"role": "user", "content": "hi"}])
+
+        async def mock_ollama_chat(messages, settings_arg, model="glm-5.3:cloud", **kwargs):
+            assert model == "glm-5.3:cloud"
+            return "ollama chat reply"
+
+        monkeypatch.setattr(
+            "src.llm.openrouter_client._ollama_chat",
+            mock_ollama_chat,
+        )
+
+        result = await client.chat([{"role": "user", "content": "hi"}])
+        assert result == "ollama chat reply"
 
     @pytest.mark.asyncio
-    async def test_summarize_fallback_to_ollama_when_disabled(self, monkeypatch):
+    async def test_summarize_falls_back_to_ollama_when_disabled(self, monkeypatch):
         settings = Settings()
         settings.openrouter_api_key = ""
 
-        async def mock_ollama_summarize(text, settings):
+        async def mock_ollama_chat(messages, settings_arg, model="glm-5.3:cloud", **kwargs):
+            assert messages[0]["role"] == "system"
             return "ollama summary"
 
         monkeypatch.setattr(
-            "src.llm.openrouter_client._ollama_summarize",
-            mock_ollama_summarize,
+            "src.llm.openrouter_client._ollama_chat",
+            mock_ollama_chat,
         )
 
         client = OpenRouterClient(settings)

@@ -563,12 +563,10 @@ async def _process_image_ocr(image_bytes: bytes, settings) -> str | None:
 
 
 async def _chat_with_user(text: str, settings, system_prompt: str | None = None) -> str:
-    """Send text to OpenRouter chat (or Ollama fallback)."""
+    """Send text via LLM chat (ollama-only mode — glm-5.3:cloud per doctor order 2/12/69)."""
     from src.llm.openrouter_client import OpenRouterClient
 
     client = OpenRouterClient(settings)
-    if not client.enabled:
-        return "🤖 ขอโทษ ยังไม่สามารถคุยได้ในขณะนี้ (LLM ไม่พร้อม)"
 
     messages = [
         {"role": "system", "content": system_prompt or "คุณคือ Synapse Oracle ผู้ช่วยอัจฉริยะ พูดไทยได้ ตอบสั้น กระชับ ช่วยเหลือ"},
@@ -623,9 +621,6 @@ async def _answer_question(
     context = "\n\n".join(context_parts)
 
     client = OpenRouterClient(settings)
-    if not client.enabled:
-        lines = [_format_source_line(i, r) for i, r in enumerate(results, 1)]
-        return "🔍 ผลการค้นหา:\n" + "\n".join(lines)
 
     system = (
         "You are Synapse Oracle, a helpful knowledge assistant. "
@@ -876,9 +871,6 @@ async def _handle_command(
         context_parts = [_format_source_context(i, doc) for i, doc in enumerate(results, 1)]
         context = "\n\n".join(context_parts)
         client = OpenRouterClient(settings)
-        if not client.enabled:
-            lines = [_format_source_line(i, r) for i, r in enumerate(results, 1)]
-            return "🔍 ผลการค้นหา:\n" + "\n".join(lines)
         system = (
             "You are Synapse Oracle, a knowledgeable assistant that provides thoughtful, "
             "analytical answers in Thai (or English if the user asks in English).\n\n"
