@@ -1583,6 +1583,11 @@ async def _init_codecs(conn: asyncpg.Connection) -> None:
         decoder=json.loads,
         schema="pg_catalog",
     )
+    # สร้าง extension ก่อน register codec — บน DB ใหม่ (CI/first deploy) pool
+    # connections ถูกสร้างก่อน init_schema จะติดตั้ง extension ได้ ทำให้
+    # register_vector introspect ไม่เจอ type แล้วชน ValueError: unknown type
+    # (local ผ่านเพราะ synapse_test มี extension อยู่แล้ว — เจอจริงใน CI 19/12/69)
+    await conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
     await register_vector(conn)
 
 
