@@ -356,7 +356,7 @@ async def create_app(settings: Settings | None = None) -> Server:
                     limit=arguments.get("limit", 10),
                     mode=arguments.get("mode", "hybrid"),
                 )
-                return [TextContent(type="text", text=json.dumps(results, indent=2))]
+                return [TextContent(type="text", text=json.dumps(results, indent=2, default=str))]
 
             elif name == "synapse_push":
                 tags = arguments.get("tags") or ([arguments.get("scope")] if arguments.get("scope") else None)
@@ -372,7 +372,7 @@ async def create_app(settings: Settings | None = None) -> Server:
                     brain_path=arguments.get("brain_path"),
                     brain_tier=arguments.get("brain_tier"),
                 )
-                return [TextContent(type="text", text=json.dumps(result, indent=2))]
+                return [TextContent(type="text", text=json.dumps(result, indent=2, default=str))]
 
             elif name == "synapse_supersede":
                 # Full pipeline: supersede + clear old embedding + embed new doc
@@ -383,7 +383,7 @@ async def create_app(settings: Settings | None = None) -> Server:
                     reason=arguments.get("reason", "updated"),
                     title=arguments.get("new_title"),
                 )
-                return [TextContent(type="text", text=json.dumps(result, indent=2))]
+                return [TextContent(type="text", text=json.dumps(result, indent=2, default=str))]
 
             elif name == "synapse_trace":
                 validate_trace_relation(arguments["relation"])
@@ -393,7 +393,7 @@ async def create_app(settings: Settings | None = None) -> Server:
                     relation=arguments["relation"],
                     confidence=arguments.get("confidence", 1.0),
                 )
-                return [TextContent(type="text", text=json.dumps(result, indent=2))]
+                return [TextContent(type="text", text=json.dumps(result, indent=2, default=str))]
 
             elif name == "synapse_trace_chain":
                 results = await pg.get_trace_chain(
@@ -402,14 +402,14 @@ async def create_app(settings: Settings | None = None) -> Server:
                     max_depth=arguments.get("max_depth", 5),
                     relation=arguments.get("relation"),
                 )
-                return [TextContent(type="text", text=json.dumps(results, indent=2))]
+                return [TextContent(type="text", text=json.dumps(results, indent=2, default=str))]
 
             elif name == "synapse_concepts":
                 results = await pg.list_concepts(
                     search=arguments.get("search"),
                     limit=arguments.get("limit", 50),
                 )
-                return [TextContent(type="text", text=json.dumps(results, indent=2))]
+                return [TextContent(type="text", text=json.dumps(results, indent=2, default=str))]
 
             elif name == "synapse_get":
                 doc = await pg.get(
@@ -422,14 +422,14 @@ async def create_app(settings: Settings | None = None) -> Server:
 
             elif name == "synapse_scope":
                 scopes = await pg.list_scopes()
-                return [TextContent(type="text", text=json.dumps(scopes, indent=2))]
+                return [TextContent(type="text", text=json.dumps(scopes, indent=2, default=str))]
 
             elif name == "synapse_tags":
                 results = await pg.list_tags(
                     search=arguments.get("search"),
                     limit=arguments.get("limit", 50),
                 )
-                return [TextContent(type="text", text=json.dumps(results, indent=2))]
+                return [TextContent(type="text", text=json.dumps(results, indent=2, default=str))]
 
             elif name == "synapse_stats":
                 stats = await pg.stats()
@@ -453,19 +453,19 @@ async def create_app(settings: Settings | None = None) -> Server:
                     pg, arguments["project_path"],
                     scope=arguments.get("project_name") or arguments.get("scope"),
                 )
-                return [TextContent(type="text", text=json.dumps(result, indent=2))]
+                return [TextContent(type="text", text=json.dumps(result, indent=2, default=str))]
 
             elif name == "synapse_unregister":
                 from src.registry import unregister_project
                 result = await unregister_project(
                     pg, arguments.get("project_name") or arguments.get("scope")
                 )
-                return [TextContent(type="text", text=json.dumps(result, indent=2))]
+                return [TextContent(type="text", text=json.dumps(result, indent=2, default=str))]
 
             elif name == "synapse_projects":
                 from src.registry import list_projects
                 result = await list_projects(pg)
-                return [TextContent(type="text", text=json.dumps(result, indent=2))]
+                return [TextContent(type="text", text=json.dumps(result, indent=2, default=str))]
 
             elif name == "synapse_search_cross":
                 results = await search.search_cross_scope(
@@ -474,7 +474,7 @@ async def create_app(settings: Settings | None = None) -> Server:
                     limit=arguments.get("limit", 10),
                     mode=arguments.get("mode", "hybrid"),
                 )
-                return [TextContent(type="text", text=json.dumps(results, indent=2))]
+                return [TextContent(type="text", text=json.dumps(results, indent=2, default=str))]
 
             elif name == "synapse_fix_doctype":
                 result = await pg.fix_doc_types(
@@ -519,7 +519,7 @@ async def create_app(settings: Settings | None = None) -> Server:
                 else:
                     return [TextContent(type="text", text=json.dumps(
                         {"error": "Provide doc_id or query"}))]
-                return [TextContent(type="text", text=json.dumps(result, indent=2))]
+                return [TextContent(type="text", text=json.dumps(result, indent=2, default=str))]
 
             elif name == "synapse_ingest_session":
                 result = await push.push_text(
@@ -544,7 +544,7 @@ async def create_app(settings: Settings | None = None) -> Server:
                         result["tag_rule_actions"] = actions
                     except Exception as e:
                         log.warning("Tag rules failed for ingest_session: %s", e)
-                return [TextContent(type="text", text=json.dumps(result, indent=2))]
+                return [TextContent(type="text", text=json.dumps(result, indent=2, default=str))]
 
             else:
                 return [TextContent(type="text", text=json.dumps({"error": f"Unknown tool: {name}"}))]
